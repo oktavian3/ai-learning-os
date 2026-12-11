@@ -1,85 +1,168 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { courseModules, getModule } from "@/data/course";
-import { Reveal, Stagger } from "@/components/motion";
+import { courseModules, getModule } from "@/data/curriculum";
+import { PixelIcon } from "@/components/icons/PixelIcons";
+import { ModuleLessonList } from "@/components/docs/ModuleLessonList";
+import { ModuleMiniLab } from "@/components/docs/ModuleMiniLab";
 
 export function generateStaticParams() {
-  return courseModules.map(module => ({ moduleSlug: module.slug }));
+  return courseModules.map((mod) => ({ moduleSlug: mod.slug }));
 }
 
-export default async function ModulePage({ params }: { params: Promise<{ moduleSlug: string }> }) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ moduleSlug: string }>;
+}): Promise<Metadata> {
   const { moduleSlug } = await params;
-  const module = getModule(moduleSlug);
-  if (!module) notFound();
-  const nextModule = courseModules[module.number];
+  const mod = getModule(moduleSlug);
+  if (!mod) return { title: "Modul Tidak Ditemukan" };
+  const modNum = `M${String(mod.number).padStart(2, "0")}`;
+  return {
+    title: `${modNum} · ${mod.title}`,
+    description: mod.description,
+  };
+}
+
+export default async function ModulePage({
+  params,
+}: {
+  params: Promise<{ moduleSlug: string }>;
+}) {
+  const { moduleSlug } = await params;
+  const mod = getModule(moduleSlug);
+  if (!mod) notFound();
+
+  const modNum = `M${String(mod.number).padStart(2, "0")}`;
+  const totalMinutes = mod.lessons.reduce((sum, l) => sum + l.readMinutes, 0);
+  const currentIndex = courseModules.findIndex((m) => m.slug === mod.slug);
+  const prevModule = currentIndex > 0 ? courseModules[currentIndex - 1] : null;
+  const nextModule =
+    currentIndex < courseModules.length - 1 ? courseModules[currentIndex + 1] : null;
 
   return (
-    <>
-      <header className="page-hero">
-        <div className="page-hero-glow" aria-hidden />
-        <div className="container">
-          <Link href="/course" className="back-link"><ArrowLeft size={14} />Semua modul</Link>
-          <Reveal variant="fade"><div className="eyebrow" style={{ marginTop: 26 }}><span className="dot" />Modul {String(module.number).padStart(2, "0")} · {module.difficulty}</div></Reveal>
-          <Reveal as="h1" variant="blur" delay={70}>{module.title}</Reveal>
-          <Reveal as="p" delay={140}>{module.description}</Reveal>
-          <Reveal delay={210}>
-            <div className="filters" style={{ marginTop: 24 }}>
-              <span className="pill">{module.duration}</span>
-              <span className="pill">{module.lessons.length} lesson</span>
-              <span className="pill">{module.tools.join(" · ")}</span>
-            </div>
-          </Reveal>
+    <div className="bg-paper">
+      {/* Editorial Module Header */}
+      <header className="border-b border-hairline py-10 md:py-14">
+        <div className="max-w-site mx-auto px-4 md:px-6">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="flex items-center gap-2 font-mono text-[12px] text-ink-muted mb-6"
+          >
+            <Link
+              href="/course"
+              className="inline-flex items-center gap-1.5 hover:text-ink"
+            >
+              <PixelIcon name="arrow-left" size={14} />
+              <span>Kurikulum</span>
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-ink">Modul {String(mod.number).padStart(2, "0")}</span>
+          </nav>
+
+          <div className="flex flex-wrap items-center gap-3 mb-4">
+            <span className="inline-flex items-center justify-center w-10 h-10 border border-hairline bg-surface">
+              <PixelIcon name={mod.icon} size={24} />
+            </span>
+            <span className="font-mono text-[12px] font-semibold text-ink-muted">
+              {modNum}
+            </span>
+            <span
+              className={`font-mono text-[11px] px-2 py-0.5 border ${
+                mod.level === "Pemula"
+                  ? "bg-surface border-hairline text-ink"
+                  : mod.level === "Menengah"
+                  ? "bg-tech-tint border-tech/40 text-tech"
+                  : "bg-paper border-ink text-ink"
+              }`}
+            >
+              {mod.level}
+            </span>
+            <span className="font-mono text-[12px] text-ink-muted">
+              {mod.lessons.length} materi · {totalMinutes} menit baca
+            </span>
+          </div>
+
+          <h1 className="text-[28px] md:text-[36px] font-bold tracking-[-0.025em] leading-[1.15] text-ink max-w-[28ch]">
+            {mod.title}
+          </h1>
+          <p className="mt-3 text-[16px] leading-[1.65] text-ink-muted max-w-[64ch]">
+            {mod.description}
+          </p>
         </div>
       </header>
 
-      <section className="section-tight">
-        <div className="container grid grid-2">
-          <div>
-            <Reveal as="h2" variant="blur">Kalau modul ini beres</Reveal>
-            <Reveal delay={100}><ul className="list">{module.outcomes.map(item => <li key={item}>{item}</li>)}</ul></Reveal>
-            <Reveal delay={180}>
-              <div className="glass card" style={{ marginTop: 28 }}>
-                <div className="card-top"><span>Project modul</span><span className="dot" /></div>
-                <h3>{module.project}</h3>
-                <p>Buat versi kecilnya dulu. Yang penting jalan, bisa dites, dan prosesnya bisa dijelaskan.</p>
-              </div>
-            </Reveal>
-          </div>
-          <Reveal variant="scale" delay={120}>
-            <div className="glass card">
-              <div className="card-top"><span>Isi modul</span><span>{module.lessons.length} lesson</span></div>
-              {module.lessons.map((lesson, index) => (
-                <Link className="lesson-row" href={`/course/${module.slug}/${lesson.slug}`} key={lesson.slug}>
-                  <span><span className="blue" style={{ fontSize: 12 }}>{String(index + 1).padStart(2, "0")}</span><br />{lesson.title}</span>
-                  <span className="muted" style={{ fontSize: 12, whiteSpace: "nowrap" }}>{lesson.duration} <ArrowRight size={11} style={{ verticalAlign: "middle" }} /></span>
-                </Link>
+      {/* Main Module Body */}
+      <section className="py-10 md:py-12">
+        <div className="max-w-site mx-auto px-4 md:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left: Outcomes Summary */}
+          <div className="lg:col-span-4 border border-hairline bg-surface p-5">
+            <p className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-muted mb-3">
+              Setelah menyelesaikan modul ini
+            </p>
+            <ul className="m-0 p-0 list-none space-y-2.5">
+              {mod.outcomes.map((outcome) => (
+                <li
+                  key={outcome}
+                  className="flex items-start gap-2.5 text-[14px] leading-[1.55] text-ink"
+                >
+                  <PixelIcon
+                    name="check"
+                    size={14}
+                    className="mt-1 shrink-0 text-tech"
+                  />
+                  <span>{outcome}</span>
+                </li>
               ))}
-            </div>
-          </Reveal>
-        </div>
-      </section>
+            </ul>
+          </div>
 
-      <section className="section-tight section-dark">
-        <div className="container">
-          <Stagger className="grid grid-3" step={90}>
-            {[
-              ["Paham konsepnya", "Secukupnya, biar tidak cuma pencet tombol lalu bingung saat hasilnya aneh."],
-              ["Langsung coba", "Pakai prompt dan latihan kecil. Tidak perlu menunggu merasa jago."],
-              ["Simpan buktinya", "Hasil latihan dan project bisa jadi bahan portfolio kalau didokumentasikan."],
-            ].map(([title, copy]) => (
-              <Reveal key={title} variant="fade-up">
-                <div className="glass card" style={{ height: "100%" }}><h3>{title}</h3><p>{copy}</p></div>
-              </Reveal>
-            ))}
-          </Stagger>
-          {nextModule && (
-            <Link href={`/course/${nextModule.slug}`} className="btn btn-primary" style={{ marginTop: 30 }}>
-              Lanjut ke: {nextModule.title}<ArrowRight className="arrow-icon" size={15} />
-            </Link>
-          )}
+          {/* Right: Interactive Module Mini-Lab + Ordered Lesson List */}
+          <div className="lg:col-span-8">
+            <ModuleMiniLab moduleSlug={mod.slug} />
+            <ModuleLessonList module={mod} />
+
+            {/* Adjacent Module Navigation */}
+            {(prevModule || nextModule) && (
+              <div className="mt-8 pt-6 border-t border-hairline grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {prevModule ? (
+                  <Link
+                    href={`/course/${prevModule.slug}`}
+                    className="group border border-hairline bg-paper hover:border-tech hover:bg-surface p-4 flex flex-col gap-1"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                      <PixelIcon name="arrow-left" size={12} />
+                      <span>Modul Sebelumnya</span>
+                    </span>
+                    <span className="text-[14px] font-semibold text-ink group-hover:text-tech">
+                      M{String(prevModule.number).padStart(2, "0")} · {prevModule.title}
+                    </span>
+                  </Link>
+                ) : (
+                  <div />
+                )}
+
+                {nextModule && (
+                  <Link
+                    href={`/course/${nextModule.slug}`}
+                    className="group border border-hairline bg-paper hover:border-tech hover:bg-surface p-4 flex flex-col items-end text-right gap-1"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.06em] text-ink-muted">
+                      <span>Modul Berikutnya</span>
+                      <PixelIcon name="arrow-right" size={12} />
+                    </span>
+                    <span className="text-[14px] font-semibold text-ink group-hover:text-tech">
+                      M{String(nextModule.number).padStart(2, "0")} · {nextModule.title}
+                    </span>
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </section>
-    </>
+    </div>
   );
 }
